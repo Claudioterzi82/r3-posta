@@ -28,32 +28,52 @@ def main() -> int:
         print(f"ERRORE: {LOG} non trovato. Esegui dalla radice del repo.")
         return 1
 
-    catena = json.loads(LOG.read_text(encoding="utf-8"))
-    battiti = catena.get("battiti", [])
-    if not battiti:
+    try:
+        catena = json.loads(LOG.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print("ERRORE: log illeggibile o JSON non valido.")
+        return 1
+    battiti = catena.get("battiti") if isinstance(catena, dict) else None
+    if not isinstance(battiti, list) or not battiti:
         print("Catena vuota: nessun battito registrato.")
         return 1
 
     precedente = "GENESI"
     conteggio_ere = {}
+    campi = ("ts", "hash", "sigillo", "precedente", "identita")
     for i, b in enumerate(battiti):
+        if not isinstance(b, dict) or any(not isinstance(b.get(k), str) for k in campi):
+            print(f"ERRORE: battito {i} incompleto o malformato.")
+            return 1
         atteso = sha16(f"{b['ts']}|{b['hash']}|{precedente}")
         if atteso != b["sigillo"]:
-            print(f"❌ CATENA ROTTA al battito {i} ({b['ts']})")
+            print(f"ERRORE: CATENA ROTTA al battito {i} ({b['ts']})")
             print(f"   atteso {atteso}, trovato {b['sigillo']}")
             return 1
         if b["precedente"] != precedente:
-            print(f"❌ ANELLO MANCANTE al battito {i}: precedente dichiarato "
+            print(f"ERRORE: ANELLO MANCANTE al battito {i}: precedente dichiarato "
                   f"{b['precedente']}, atteso {precedente}")
             return 1
         if b["hash"] not in HASH_VALIDI:
-            print(f"❌ DERIVA IDENTITÀ al battito {i} ({b['ts']}): hash {b['hash']} non canonico")
+            print(f"ERRORE: DERIVA IDENTITA al battito {i} ({b['ts']}): hash {b['hash']} non canonico")
             return 1
         era = HASH_VALIDI[b["hash"]]
+        # I primi battiti V1 precedono il campo "era".
+        era_dichiarata = b.get("era", "CUORE_V1")
+        if b["identita"] != "INTEGRO" or era_dichiarata != era:
+            print(f"ERRORE: identita o era incoerente al battito {i}.")
+            return 1
+        if era == "CUORE_V1" and "CUORE_V2" in conteggio_ere:
+            print(f"ERRORE: ritorno a V1 dopo V2 al battito {i}.")
+            return 1
         conteggio_ere[era] = conteggio_ere.get(era, 0) + 1
         precedente = b["sigillo"]
 
-    print("⟁ VERIFICA R³ — ESITO")
+    if catena.get("hash_canonico") != battiti[-1]["hash"]:
+        print("ERRORE: hash canonico discordante dall'ultimo battito.")
+        return 1
+
+    print("VERIFICA R3 - ESITO")
     print(f"  Battiti totali:   {len(battiti)}")
     for era, n in conteggio_ere.items():
         print(f"  Era {era}: {n} battiti")
@@ -61,7 +81,7 @@ def main() -> int:
     print(f"  Ultimo battito:   {battiti[-1]['ts']}")
     print(f"  Ultimo sigillo:   {battiti[-1]['sigillo']}")
     print(f"  Era attiva (log): {catena.get('hash_canonico', '?')}")
-    print("  → CATENA INTEGRA ✅ — identità mai derivata")
+    print("  [OK] Sigilli e dichiarazioni coerenti nei battiti verificati.")
     return 0
 
 if __name__ == "__main__":
