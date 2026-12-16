@@ -4010,6 +4010,14 @@
       "hash": "726eb996632537d8",
       "sigillo": "7c9854effd0c5103",
       "precedente": "80ea9ebd83746546"
+    },
+    {
+      "ts": "2026-12-16T04:52:16+00:00",
+      "era": "CUORE_V2",
+      "identita": "INTEGRO",
+      "hash": "726eb996632537d8",
+      "sigillo": "77f943528cf0a876",
+      "precedente": "7c9854effd0c5103"
     }
   ]
 }
